@@ -52,26 +52,10 @@ fn apply_button(input: u32, button: &Button) -> u32 {
 
 pub fn solve(inputs: Vec<String>) {
 	let buttons = inputs[0].split(" ").map(Button::from_string).collect_vec();
-	let mut results: HashSet<u32> = HashSet::new();
+	let mut results = HashSet::<u32>::new();
+	results.insert(0);
 
-	for btn1 in 0..buttons.len() {
-		let res1 = apply_button(0, &buttons[btn1]);
-		results.insert(res1);
-
-		for btn2 in 0..buttons.len() {
-			let res2 = apply_button(res1, &buttons[btn2]);
-			results.insert(res2);
-
-			for btn3 in 0..buttons.len() {
-				let res3 = apply_button(res2, &buttons[btn3]);
-				results.insert(res3);
-			}
-		}
-	}
-
-	println!("Part 1: {}", results.iter().sum::<u32>());
-
-	loop {
+	for round in 1.. {
 		let results_clone = results.clone();
 
 		for num in &results_clone {
@@ -83,7 +67,9 @@ pub fn solve(inputs: Vec<String>) {
 			}
 		}
 
-		if results_clone.len() == results.len() {
+		if round == 3 {
+			println!("Part 1: {}", results.iter().sum::<u32>());
+		} else if results_clone.len() == results.len() {
 			break;
 		}
 	}
