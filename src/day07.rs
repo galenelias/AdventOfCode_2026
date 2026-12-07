@@ -1,9 +1,3 @@
-use itertools::all;
-
-use crate::{
-	day07::Direction::{Absolute, Between},
-	itertools::Itertools,
-};
 use std::collections::HashMap;
 
 type Coord = (i32, i32);
@@ -47,40 +41,75 @@ fn midpoint(c1: &Coord, c2: &Coord) -> Coord {
 	(((c1.0 + c2.0) / 2), ((c1.1 + c2.1) / 2))
 }
 
-fn resolve_position(locations: &HashMap<String, Direction>, location: &str) -> Coord {
-	let entry = locations
-		.get(location)
-		.expect(&format!("Can't locate {location}"));
-
-	match entry {
-		Direction::Absolute(coord) => coord.clone(),
-		Direction::Between(a, b) => midpoint(
-			&resolve_position(locations, a),
-			&resolve_position(locations, b),
-		),
-		Direction::Relative(from, offset) => {
-			let pt = resolve_position(locations, from);
-			((pt.0 + offset.0), (pt.1 + offset.1))
-		}
-	}
+fn extrapolate(c1: &Coord, c2: &Coord) -> Coord {
+	(c2.0 + (c2.0 - c1.0), c2.1 + (c2.1 - c1.1))
 }
 
 pub fn solve(inputs: Vec<String>) {
-	let directions: HashMap<String, Direction> = inputs
+	let directions: Vec<(String, Direction)> = inputs
 		.iter()
 		.map(|line| Direction::from_string(line))
 		.collect();
 
-	let shovel_pos = resolve_position(&directions, "SHOVEL");
-	println!("Part 1: {},{}", shovel_pos.0, shovel_pos.1);
+	let mut locations = HashMap::new();
+	loop {
+		let starting_location_count = locations.len();
+		for (k, v) in &directions {
+			match v {
+				Direction::Absolute(coord) => {
+					if !locations.contains_key(k) {
+						locations.insert(k.clone(), coord.clone());
+					}
+				}
+				Direction::Relative(from, offset) => {
+					if !locations.contains_key(k)
+						&& let Some(from_pt) = locations.get(from)
+					{
+						locations
+							.insert(k.clone(), ((from_pt.0 + offset.0), (from_pt.1 + offset.1)));
+					}
+					if !locations.contains_key(from)
+						&& let Some(from_pt) = locations.get(k)
+					{
+						locations.insert(
+							from.clone(),
+							((from_pt.0 - offset.0), (from_pt.1 - offset.1)),
+						);
+					}
+				}
+				Direction::Between(a, b) => {
+					if !locations.contains_key(k)
+						&& let Some(pt1) = locations.get(a)
+						&& let Some(pt2) = locations.get(b)
+					{
+						locations.insert(k.clone(), midpoint(pt1, pt2));
+					}
+					if !locations.contains_key(a)
+						&& let Some(pt1) = locations.get(b)
+						&& let Some(pt2) = locations.get(k)
+					{
+						locations.insert(a.clone(), extrapolate(pt1, pt2));
+					}
+					if !locations.contains_key(b)
+						&& let Some(pt1) = locations.get(a)
+						&& let Some(pt2) = locations.get(k)
+					{
+						locations.insert(b.clone(), extrapolate(pt1, pt2));
+					}
+				}
+			};
+		}
+		if locations.len() == starting_location_count {
+			break; // No progress
+		}
+	}
 
-	// let x_pos = resolve_position(&directions, "X");
-	// println!("Part 2: {},{}", x_pos.0, x_pos.1);
+	let part1 = locations.get("SHOVEL").unwrap();
+	println!("Part 1: {},{}", part1.0, part1.1);
 
-	let all_positions = directions
-		.iter()
-		.map(|(k, v)| (k, resolve_position(&directions, k)))
-		.collect_vec();
-
-	println!("{:?}", all_positions);
+	if let Some(part2) = locations.get("X") {
+		println!("Part 2: {},{}", part2.0, part2.1);
+	} else {
+		println!("Failed to solve part 2  :-(");
+	}
 }
