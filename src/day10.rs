@@ -72,17 +72,15 @@ fn shelter_robots(mut grid: Vec<Vec<char>>) -> usize {
 struct State {
 	robots: Vec<(usize, usize)>,
 	steps: usize,
-	f_score: usize, // g_score + heuristic
+	remaining: usize,
 }
 
 // Flip ordering so BinaryHeap acts as a min-heap
 impl Ord for State {
 	fn cmp(&self, other: &Self) -> Ordering {
-		other
-			.f_score
-			.cmp(&self.f_score)
-			// Tie-breaker: prefer higher g_score (closer to goal)
-			.then_with(|| self.steps.cmp(&other.steps))
+		(self.steps + self.remaining)
+			.cmp(&(other.steps + other.remaining))
+			.reverse()
 	}
 }
 
@@ -103,12 +101,13 @@ fn manhattan_distance(a: &Coord, b: &Coord) -> usize {
 	a.0.abs_diff(b.0) + b.1.abs_diff(b.1)
 }
 
-fn get_f_score(robots: &[Coord], shelters: &[Coord]) -> usize {
+fn get_min_remaining_steps(robots: &[Coord], shelters: &[Coord]) -> usize {
 	robots
 		.iter()
 		.zip(shelters.iter())
 		.map(|(r, s)| manhattan_distance(r, s))
-		.sum::<usize>()
+		.max()
+		.unwrap()
 }
 
 fn shelter_all_robots(mut grid: Vec<Vec<char>>) -> usize {
@@ -120,13 +119,13 @@ fn shelter_all_robots(mut grid: Vec<Vec<char>>) -> usize {
 
 	queue.push(State {
 		steps: 0,
-		f_score: get_f_score(&start_robots, &shelters),
+		remaining: get_min_remaining_steps(&start_robots, &shelters),
 		robots: start_robots,
 	});
 	while let Some(State {
 		robots,
 		steps,
-		f_score: _,
+		remaining: _,
 	}) = queue.pop()
 	{
 		if visited.contains(&robots) {
@@ -151,11 +150,11 @@ fn shelter_all_robots(mut grid: Vec<Vec<char>>) -> usize {
 				}
 			}
 			if !visited.contains(&new_robots) {
-				let f_score = steps + 1 + get_f_score(&new_robots, &shelters);
+				let remaining = get_min_remaining_steps(&new_robots, &shelters);
 				queue.push(State {
 					robots: new_robots,
 					steps: steps + 1,
-					f_score,
+					remaining,
 				});
 			}
 		}
